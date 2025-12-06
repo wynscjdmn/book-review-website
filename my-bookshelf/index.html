@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>图书列表 | 图书评论网</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial; }
+    nav { background: #2c3e50; padding: 1rem 2rem; margin-bottom: 2rem; }
+    nav a { color: white; text-decoration: none; margin-right: 2rem; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 2rem; }
+    .books-grid { margin-top: 2rem; }
+    .book-card { 
+      border: 2px solid red; /* 红色边框，确保能看到 */
+      padding: 1.5rem; 
+      margin: 1rem 0; 
+      border-radius: 8px; 
+    }
+    /* 详情按钮样式：超大、红色、居中，绝对不会点错 */
+    .detail-btn {
+      display: block;
+      width: 100%;
+      padding: 1rem;
+      background: #ff0000;
+      color: white;
+      text-align: center;
+      text-decoration: none;
+      border-radius: 6px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      margin-top: 1rem;
+      cursor: pointer;
+    }
+    .detail-btn:hover {
+      background: #cc0000;
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="index.html">首页</a>
+  </nav>
+  <div class="container">
+    <h1>图书列表</h1>
+    <div class="books-grid" id="books-container"></div>
+  </div>
+
+   <!-- JS直接写在页面里，不用外部JS文件 -->
+  <script type="text/javascript">
+    // 页面加载完成后立即执行
+    window.onload = function() {
+      // 加在window.onload里，替换testBooks
+      // 先引入Supabase（直接CDN）
+      const SUPABASE_URL = 'https://xjxbgegwqzwnkfgkpxjf.supabase.co';
+      const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhqeGJnZWd3cXp3bmtmZ2tweGpmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjUwMDQyMzEsImV4cCI6MjA4MDU4MDIzMX0.iZqTGkbF0hv_aZ0ckGPISnIwmnIQemg2RT0MsxA5A_E';
+      // 引入并创建客户端
+      import('https://esm.sh/@supabase/supabase-js@2.38.4').then(module => {
+        const supabase = module.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        // 请求数据
+        supabase.from('books').select('*').then(({ data, error }) => {
+          if (error) {
+            alert('Supabase请求错：' + error.message);
+            return;
+          }
+          // 渲染Supabase数据（核心修改：加红色详情按钮）
+          const container = document.getElementById('books-container');
+          container.innerHTML = data.map(book => `
+            <div class="book-card">
+              <h3>${book.title}</h3>
+              <p>简介：${book.description}</p>
+              <!-- 红色大按钮，点击这里进详情页 -->
+              <a class="detail-btn" href="book-details.html?id=${book.id}">点击进入详情页</a>
+            </div>
+          `).join('');
+
+          // 如果Supabase无数据，显示测试图书+测试按钮
+          if (data.length === 0) {
+            container.innerHTML = `
+              <div class="book-card">
+                <h3>哈利·波特与魔法石</h3>
+                <p>简介：一个男孩巫师的成长故事</p>
+                <a class="detail-btn" href="book-details.html?id=1">点击进入详情页</a>
+              </div>
+            `;
+          }
+        });
+      });
+    };
+  </script>
+</body>
+</html>

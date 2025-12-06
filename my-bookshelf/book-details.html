@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>书籍详情 | 图书评论网</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial; }
+    nav { background: #2c3e50; padding: 1rem 2rem; margin-bottom: 2rem; }
+    nav a { color: white; text-decoration: none; margin-right: 2rem; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 2rem; }
+    .book-card { 
+      border: 2px solid red; /* 红色边框，和首页一致 */
+      padding: 1.5rem; 
+      margin: 1rem 0; 
+      border-radius: 8px; 
+    }
+    .review-card {
+      border: 2px solid #666; /* 评论卡片用灰色边框区分 */
+      padding: 1rem;
+      margin: 1rem 0;
+      border-radius: 8px;
+    }
+    .review-rating { color: #f39c12; font-weight: bold; }
+    .btn {
+      display: inline-block;
+      padding: 0.6rem 1.2rem;
+      background: #2ecc71;
+      color: white;
+      text-decoration: none;
+      border-radius: 4px;
+      margin-top: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="index.html">首页</a>
+    <a href="#" id="add-review-link" class="btn">添加评论</a>
+  </nav>
+  <div class="container">
+    <!-- 书籍详情区域 -->
+    <div id="book-detail" class="book-card"></div>
+    <!-- 评论区域 -->
+    <div class="reviews-section" style="margin-top: 3rem;">
+      <h2>用户评论</h2>
+      <div id="reviews-container"></div>
+    </div>
+  </div>
+
+  <script type="text/javascript">
+    window.onload = function() {
+      // 1. 配置Supabase（和首页一致）
+      const SUPABASE_URL = 'https://xjxbgegwqzwnkfgkpxjf.supabase.co';
+      const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhqeGJnZWd3cXp3bmtmZ2tweGpmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjUwMDQyMzEsImV4cCI6MjA4MDU4MDIzMX0.iZqTGkbF0hv_aZ0ckGPISnIwmnIQemg2RT0MsxA5A_E';
+      
+      // 2. 获取URL中的书籍ID
+      function getBookId() {
+        const params = new URLSearchParams(window.location.search);
+        const bookId = params.get('id');
+        if (!bookId) {
+          alert('无效的书籍ID，即将返回首页');
+          window.location.href = 'index.html';
+          return null;
+        }
+        return bookId;
+      }
+      const bookId = getBookId();
+      if (!bookId) return;
+
+      // 3. 初始化Supabase客户端
+      import('https://esm.sh/@supabase/supabase-js@2.38.4').then(module => {
+        const supabase = module.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        
+        // 4. 获取书籍详情（关联作者信息）
+        supabase
+          .from('books')
+          .select(`
+            id,
+            title,
+            description,
+            author_id,
+            authors:author_id (name, bio)
+          `)
+          .eq('id', bookId)
+          .single()
+          .then(({ data: book, error }) => {
+            if (error) {
+              // 兜底：显示测试数据
+              document.getElementById('book-detail').innerHTML = `
+                <h3>测试书籍（ID：${bookId}）</h3>
+                <p>标题：哈利·波特与魔法石</p>
+                <p>作者：J.K.罗琳</p>
+                <p>简介：一个男孩巫师的成长故事</p>
+                <a href="add-review.html?book_id=${bookId}" class="btn">添加评论</a>
+              `;
+              alert('获取书籍详情失败，显示测试数据：' + error.message);
+              return;
+            }
+
+            // 渲染真实书籍详情
+            document.getElementById('book-detail').innerHTML = `
+              <h3>${book.title || '未知书籍'}</h3>
+              <p>作者：${book.authors?.name || '未知作者'}</p>
+              <p>作者简介：${book.authors?.bio || '暂无作者简介'}</p>
+              <p>书籍简介：${book.description || '暂无书籍简介'}</p>
+              <a href="add-review.html?book_id=${book.id}" class="btn">添加评论</a>
+            `;
+            // 设置导航栏的添加评论链接
+            document.getElementById('add-review-link').href = `add-review.html?book_id=${book.id}`;
+          });
+
+        // 5. 获取书籍评论
+        supabase
+          .from('reviews')
+          .select('*')
+          .eq('book_id', bookId)
+          .then(({ data: reviews, error }) => {
+            const reviewContainer = document.getElementById('reviews-container');
+            if (error) {
+              reviewContainer.innerHTML = '<p style="color:red;">获取评论失败：' + error.message + '</p>';
+              return;
+            }
+            if (reviews.length === 0) {
+              reviewContainer.innerHTML = '<p>暂无评论，快来添加第一条评论吧！</p>';
+              return;
+            }
+            // 渲染评论列表
+            reviewContainer.innerHTML = reviews.map(review => `
+              <div class="review-card">
+                <p><strong>评论人：</strong>${review.reviewer_name || '匿名'}</p>
+                <p><strong>评分：</strong><span class="review-rating">${review.rating || 0}⭐</span></p>
+                <p><strong>评论内容：</strong>${review.content}</p>
+              </div>
+            `).join('');
+          });
+      });
+    };
+  </script>
+</body>
+</html>
